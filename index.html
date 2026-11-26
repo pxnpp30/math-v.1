@@ -1,0 +1,1696 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <!-- รองรับการเพิ่มลงหน้าจอโฮมบน iPhone & iPad เป็น Web App เต็มจอ -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="คณิตฯ">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="format-detection" content="telephone=no">
+    <meta name="theme-color" content="#e0f2fe">
+    <title>ตะลุยโลกคณิตศาสตร์ - เกมการเรียนรู้บน iPhone, iPad & Web</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Mali & Prompt สำหรับเด็กประถมอ่านง่าย -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Mali:wght@500;600;700&family=Prompt:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Canvas Confetti สำหรับฉลองเมื่อผ่านด่าน -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <style>
+        * {
+            /* ป้องกันการซูมเมื่อแตะรัวๆ บน iPhone/iPad และปิดไฮไลต์สีเทาของ Safari */
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            overscroll-behavior-y: none; /* ป้องกันการดึงหน้าจอเด้ง (Bounce) บน iPhone Safari */
+            max-width: 100vw;
+            overflow-x: hidden;
+        }
+
+        body {
+            font-family: 'Prompt', 'Mali', sans-serif;
+            background: linear-gradient(135deg, #e0f2fe 0%, #fef9c3 50%, #fce7f3 100%);
+            min-height: 100vh;
+            min-height: 100dvh;
+            user-select: none;
+            -webkit-user-select: none;
+            /* รองรับ Safe Area (Notch, Dynamic Island, Home Indicator) ทั้ง 4 ด้าน */
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: calc(2.5rem + env(safe-area-inset-bottom));
+            padding-left: env(safe-area-inset-left);
+            padding-right: env(safe-area-inset-right);
+        }
+
+        /* ปรับขนาดตัวอักษรและภาพโจทย์ให้อัตโนมัติ ไม่ล้นจอ iPhone ขนาดเล็ก */
+        .quiz-visual-responsive {
+            font-size: clamp(1.4rem, 5.5vw, 2.75rem);
+            line-height: 1.35;
+        }
+        .quiz-visual-responsive .text-5xl,
+        .quiz-visual-responsive .text-6xl {
+            font-size: clamp(2rem, 8vw, 3.25rem) !important;
+        }
+        .quiz-visual-responsive .text-4xl {
+            font-size: clamp(1.5rem, 6.5vw, 2.25rem) !important;
+        }
+
+        .font-kids {
+            font-family: 'Mali', 'Prompt', sans-serif;
+        }
+
+        /* แอนิเมชันเด้งดึ๋งสำหรับเด็ก */
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-8px); }
+        }
+        .animate-float {
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.85); opacity: 0; }
+            70% { transform: scale(1.03); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-8px); }
+            50% { transform: translateX(8px); }
+            75% { transform: translateX(-8px); }
+        }
+        .animate-shake {
+            animation: shake 0.4s ease-in-out;
+        }
+
+        /* ปุ่มสไตล์เกม 3D น่ากด รองรับทั้งเมาส์และนิ้วสัมผัส */
+        .btn-game {
+            transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.18);
+            cursor: pointer;
+        }
+        .btn-game:active:not(:disabled) {
+            transform: translateY(4px) scale(0.98);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.18);
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.4);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #60a5fa;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="text-slate-800">
+
+    <!-- ==================== HEADER / STATUS BAR ==================== -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md shadow-md border-b-4 border-sky-300">
+        <div class="max-w-6xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2">
+            <!-- โลโก้และชื่อเกม (กระชับพอดีจอ iPhone) -->
+            <div class="flex items-center gap-2 sm:gap-3 cursor-pointer min-w-0" onclick="goHome()">
+                <div class="w-10 h-10 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-tr from-amber-400 to-orange-500 flex items-center justify-center text-xl sm:text-3xl shadow-md animate-float shrink-0">
+                    🦁
+                </div>
+                <div class="min-w-0">
+                    <h1 class="font-kids text-base sm:text-2xl font-extrabold text-sky-700 leading-tight truncate">
+                        ตะลุยโลกคณิตฯ
+                    </h1>
+                    <p id="playerRankText" class="text-[11px] sm:text-sm font-medium text-amber-600 truncate">
+                        ยศ: นักสำรวจตัวน้อย 🌱
+                    </p>
+                </div>
+            </div>
+
+            <!-- แถบสถานะดาว & ความคืบหน้า -->
+            <div class="flex items-center gap-1.5 sm:gap-3 shrink-0">
+                <!-- กระปุกดาวสะสม -->
+                <div class="flex items-center gap-1.5 sm:gap-2 bg-amber-100 border-2 border-amber-400 px-2.5 sm:px-4 py-1 sm:py-1.5 rounded-full shadow-inner" title="ดาวสะสมสำหรับใช้ปลดล็อกด่าน">
+                    <span class="text-lg sm:text-2xl">⭐</span>
+                    <div class="leading-none">
+                        <span class="hidden sm:block text-xs text-amber-700 font-semibold">ดาวสะสม</span>
+                        <span id="availableStarsDisplay" class="text-base sm:text-xl font-extrabold text-amber-600">0</span>
+                    </div>
+                </div>
+
+                <!-- ความคืบหน้าภารกิจ (แสดงแบบย่อบน iPhone และแถบเต็มบน iPad/คอม) -->
+                <div class="flex sm:hidden items-center bg-sky-50 border-2 border-sky-200 px-2.5 py-1 rounded-full text-xs font-extrabold text-sky-700">
+                    <span id="mobileProgressText">0/50</span>
+                </div>
+                <div class="hidden md:flex flex-col bg-sky-50 border-2 border-sky-200 px-4 py-1.5 rounded-2xl min-w-[160px]">
+                    <div class="flex justify-between text-xs font-bold text-sky-700 mb-1">
+                        <span>พิชิตภารกิจ</span>
+                        <span id="overallProgressText">0/50 ด่าน</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-sky-200 rounded-full overflow-hidden">
+                        <div id="overallProgressBar" class="h-full bg-gradient-to-r from-emerald-400 to-teal-500 transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- ปุ่มเปิด-ปิดเสียง -->
+                <button id="soundToggleBtn" onclick="toggleSound()" class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-indigo-100 hover:bg-indigo-200 active:scale-95 text-indigo-700 border-2 border-indigo-300 text-base sm:text-xl flex items-center justify-center transition shrink-0" title="เปิด/ปิดเสียง">
+                    🔊
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ==================== MAIN CONTAINER ==================== -->
+    <main class="max-w-6xl mx-auto px-3 sm:px-6 pt-4 sm:pt-6">
+
+        <!-- แบนเนอร์ต้อนรับ & คำแนะนำ -->
+        <section id="welcomeBanner" class="bg-white/95 rounded-3xl p-4 sm:p-6 shadow-lg border-4 border-amber-300 mb-5 sm:mb-6 flex flex-col lg:flex-row items-center justify-between gap-3 sm:gap-4">
+            <div class="flex items-center gap-3 sm:gap-4 text-center sm:text-left flex-col sm:flex-row">
+                <div class="text-4xl sm:text-6xl shrink-0">🦉</div>
+                <div>
+                    <h2 class="font-kids text-base sm:text-2xl font-bold text-slate-800">ยินดีต้อนรับสู่ดินแดนคณิตศาสตร์!</h2>
+                    <p class="text-xs sm:text-base text-slate-600 mt-1">
+                        พิชิตภารกิจให้ครบ <span class="font-bold text-sky-600">10 บท (บทละ 5 ภารกิจ)</span> เก็บสะสม <span class="font-bold text-amber-500">⭐ ดาว</span> เพื่อปลดล็อกด่านใหม่ๆ ได้เลย!
+                    </p>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-center gap-2 w-full sm:w-auto shrink-0">
+                <button onclick="showIosGuide()" class="flex-1 sm:flex-initial min-h-[42px] px-3 py-2 rounded-2xl text-xs sm:text-sm font-bold bg-sky-100 hover:bg-sky-200 active:scale-95 text-sky-700 border-2 border-sky-300 transition flex items-center justify-center gap-1">
+                    📱 เพิ่มลงจอ iPhone / iPad
+                </button>
+                <button onclick="toggleTeacherMode()" id="teacherModeBtn" class="min-h-[42px] px-3 py-2 rounded-2xl text-xs sm:text-sm font-semibold bg-purple-100 hover:bg-purple-200 active:scale-95 text-purple-700 border-2 border-purple-300 transition">
+                    🔒 โหมดคุณครู: ปิด
+                </button>
+                <button onclick="confirmResetProgress()" class="min-h-[42px] px-3 py-2 rounded-2xl text-xs sm:text-sm font-semibold bg-rose-100 hover:bg-rose-200 active:scale-95 text-rose-700 border-2 border-rose-300 transition">
+                    🔄 เริ่มใหม่
+                </button>
+            </div>
+        </section>
+
+        <!-- ==================== VIEW 1: CHAPTER MAP (แผนที่ 10 บทเรียน) ==================== -->
+        <section id="chaptersView">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <h3 class="font-kids text-xl sm:text-2xl font-extrabold text-slate-800 flex items-center gap-2">
+                    <span>🗺️</span> เลือกบทเรียนผจญภัย (10 บท)
+                </h3>
+                <span class="text-xs sm:text-sm bg-white/90 px-3.5 py-1.5 rounded-full font-semibold text-slate-600 shadow-sm border border-slate-200">
+                    👆 แตะที่บทเรียนเพื่อดู 5 ภารกิจ
+                </span>
+            </div>
+
+            <!-- Grid แสดง 10 บทเรียน (ปรับสวยทั้งบน iPad แนวตั้ง 2 คอลัมน์ และ แนวนอน/คอม 3 คอลัมน์) -->
+            <div id="chaptersGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+                <!-- จะถูกสร้างด้วย JavaScript -->
+            </div>
+        </section>
+
+        <!-- ==================== VIEW 2: MISSION LIST (5 ภารกิจในบทที่เลือก) ==================== -->
+        <section id="missionsView" class="hidden animate-pop">
+            <div class="mb-4">
+                <button onclick="goHome()" class="btn-game min-h-[48px] inline-flex items-center gap-2 bg-white hover:bg-sky-50 text-sky-700 font-bold px-5 py-2.5 rounded-2xl border-2 border-sky-300 text-base">
+                    ⬅️ กลับหน้าแผนที่ 10 บท
+                </button>
+            </div>
+
+            <!-- หัวข้อบทเรียนที่เลือก -->
+            <div id="selectedChapterHeader" class="rounded-3xl p-5 sm:p-6 text-white shadow-lg mb-6 relative overflow-hidden">
+                <!-- เติมข้อมูลด้วย JS -->
+            </div>
+
+            <!-- รายการ 5 ภารกิจ (บน iPhone แนวตั้งเรียง 1 คอลัมน์กดง่ายด้วยนิ้วโป้ง, iPad/คอม แสดงหลายคอลัมน์) -->
+            <div id="missionsList" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5 sm:gap-4">
+                <!-- เติมข้อมูลด้วย JS -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ==================== MODAL: GAMEPLAY QUIZ (หน้าจอเล่นเกมตอบคำถาม) ==================== -->
+    <div id="gameModal" class="fixed inset-0 z-50 hidden bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-5 overflow-y-auto" style="padding-top: max(0.625rem, env(safe-area-inset-top)); padding-bottom: max(0.625rem, env(safe-area-inset-bottom));">
+        <div class="bg-white w-full max-w-2xl rounded-3xl shadow-2xl border-4 border-sky-400 overflow-hidden animate-pop my-auto max-h-[95dvh] flex flex-col">
+            <!-- Top Bar ของเกม -->
+            <div class="bg-gradient-to-r from-sky-500 to-indigo-500 text-white px-4 sm:px-5 py-2.5 sm:py-3.5 flex items-center justify-between shrink-0">
+                <div class="min-w-0 pr-2">
+                    <span id="gameChapterTag" class="text-[11px] sm:text-xs bg-white/25 px-2.5 py-0.5 rounded-full font-semibold">บทที่ 1</span>
+                    <h4 id="gameMissionTitle" class="font-kids text-base sm:text-xl font-bold mt-0.5 truncate">ภารกิจที่ 1</h4>
+                </div>
+                <button onclick="closeGameModal()" class="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-white/20 hover:bg-white/35 active:scale-90 flex items-center justify-center text-lg sm:text-xl font-bold transition shrink-0" title="ออกจากด่าน">
+                    ✕
+                </button>
+            </div>
+
+            <!-- แถบความคืบหน้าข้อคำถาม (5 ข้อ) -->
+            <div class="bg-sky-50 px-4 sm:px-5 py-2 sm:py-3 border-b border-sky-100 flex items-center justify-between gap-2 shrink-0">
+                <div class="flex items-center gap-1.5 sm:gap-2" id="questionDots">
+                    <!-- จุดแสดงสถานะ 5 ข้อ -->
+                </div>
+                <div class="text-xs sm:text-base font-bold text-sky-700">
+                    คะแนน: <span id="currentScoreText" class="text-emerald-600 text-lg sm:text-xl">0</span> / 5
+                </div>
+            </div>
+
+            <!-- พื้นที่โจทย์คำถาม (เลื่อนภายในได้ถ้าหน้าจอเล็กมาก เช่น iPhone SE) -->
+            <div id="quizBody" class="p-3.5 sm:p-7 overflow-y-auto flex-1">
+                <!-- ภาพประกอบโจทย์ (Emoji / Shapes / Number Visual ปรับขนาดอัตโนมัติบน iPhone) -->
+                <div id="questionVisual" class="quiz-visual-responsive bg-amber-50/90 border-2 border-dashed border-amber-300 rounded-2xl p-3 sm:p-5 mb-3 sm:mb-4 min-h-[96px] sm:min-h-[120px] flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 text-center break-words">
+                    🍎 🍎 🍎
+                </div>
+
+                <!-- ข้อความโจทย์ -->
+                <h3 id="questionPrompt" class="font-kids text-lg sm:text-2xl font-bold text-slate-800 text-center mb-4 sm:mb-6 leading-snug sm:leading-relaxed">
+                    มีแอปเปิลทั้งหมดกี่ผล?
+                </h3>
+
+                <!-- ตัวเลือก 4 ข้อ (จัดวาง 2 คอลัมน์บนมือถือสำหรับตัวเลขสั้น หรือเต็มความกว้างกดง่ายด้วยนิ้วโป้ง) -->
+                <div id="optionsContainer" class="grid grid-cols-2 gap-2.5 sm:gap-4">
+                    <!-- ปุ่มตัวเลือกจะถูกสร้างที่นี่ -->
+                </div>
+
+                <!-- แถบแจ้งผลการตอบแต่ละข้อ -->
+                <div id="feedbackBanner" class="hidden mt-3.5 sm:mt-5 p-3 sm:p-4 rounded-2xl text-center font-bold text-base sm:text-lg animate-pop">
+                </div>
+            </div>
+
+            <!-- หน้าจอสรุปผลเมื่อจบ 5 ข้อ -->
+            <div id="resultBody" class="hidden p-5 sm:p-8 text-center overflow-y-auto">
+                <div id="resultEmoji" class="text-5xl sm:text-7xl mb-2 sm:mb-3 animate-float">🎉</div>
+                <h3 id="resultHeading" class="font-kids text-xl sm:text-3xl font-extrabold text-slate-800 mb-1.5 sm:mb-2">ยอดเยี่ยมมาก!</h3>
+                <p id="resultSubtext" class="text-slate-600 text-sm sm:text-lg mb-4 sm:mb-5">หนูผ่านภารกิจนี้แล้ว!</p>
+
+                <!-- แสดงดาวที่ได้ -->
+                <div class="flex justify-center gap-2 sm:gap-3 text-4xl sm:text-6xl mb-4 sm:mb-6" id="resultStarsContainer">
+                    <span>⭐</span><span>⭐</span><span>⭐</span>
+                </div>
+
+                <div class="bg-sky-50 rounded-2xl p-3 sm:p-4 mb-5 sm:mb-6 inline-block border-2 border-sky-200 px-6 sm:px-8">
+                    <p class="text-xs sm:text-sm text-slate-500">คะแนนที่ได้</p>
+                    <p id="finalScoreBadge" class="text-2xl sm:text-3xl font-extrabold text-sky-600">5 / 5</p>
+                </div>
+
+                <div class="flex flex-col sm:flex-row flex-wrap justify-center gap-2.5 sm:gap-3">
+                    <button id="nextMissionBtn" onclick="playNextMission()" class="btn-game min-h-[48px] px-6 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-base sm:text-lg order-1 sm:order-2">
+                        ภารกิจถัดไป ➡️
+                    </button>
+                    <button onclick="retryCurrentMission()" class="btn-game min-h-[48px] px-5 py-3 rounded-2xl bg-amber-400 hover:bg-amber-500 text-slate-900 font-bold text-base sm:text-lg order-2 sm:order-1">
+                        🔄 เล่นอีกครั้ง
+                    </button>
+                    <button onclick="closeGameModal()" class="btn-game min-h-[48px] px-5 py-3 rounded-2xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-base sm:text-lg order-3">
+                        กลับหน้ารวม
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: CUSTOM MESSAGE / UNLOCK DIALOG ==================== -->
+    <div id="customDialog" class="fixed inset-0 z-50 hidden bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white max-w-md w-full rounded-3xl p-6 text-center shadow-2xl border-4 border-amber-400 animate-pop">
+            <div id="dialogIcon" class="text-5xl mb-3">🔐</div>
+            <h4 id="dialogTitle" class="font-kids text-xl sm:text-2xl font-extrabold text-slate-800 mb-2">ปลดล็อกด่านด้วยดาว</h4>
+            <p id="dialogMessage" class="text-slate-600 mb-6 text-base leading-relaxed">ต้องการใช้ดาวเพื่อปลดล็อกใช่ไหม?</p>
+            <div id="dialogActions" class="flex flex-wrap justify-center gap-3">
+                <!-- ปุ่มยืนยัน / ยกเลิก -->
+            </div>
+        </div>
+    </div>
+
+    <div id="teacherPasswordDialog" class="fixed inset-0 z-[60] hidden bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
+        <form onsubmit="submitTeacherPassword(event)" class="bg-white max-w-md w-full rounded-3xl p-6 text-center shadow-2xl border-4 border-purple-400 animate-pop">
+            <div class="text-5xl mb-3">🔐</div>
+            <h4 class="font-kids text-xl sm:text-2xl font-extrabold text-slate-800 mb-2">เข้าสู่โหมดคุณครู</h4>
+            <p class="text-slate-600 mb-4 text-base leading-relaxed">กรุณาใส่รหัสผ่านเพื่อปลดล็อกทุกด่าน</p>
+            <input id="teacherPasswordInput" type="password" autocomplete="current-password" class="w-full border-2 border-purple-300 rounded-xl px-4 py-3 text-center text-lg mb-3 focus:outline-none focus:ring-2 focus:ring-purple-400" placeholder="รหัสผ่าน" required>
+            <p id="teacherPasswordError" class="hidden text-rose-600 font-semibold mb-3" role="alert"></p>
+            <div class="flex justify-center gap-3">
+                <button type="button" onclick="closeTeacherPasswordDialog()" class="btn-game min-h-[46px] px-5 py-2.5 rounded-2xl bg-slate-200 text-slate-700 font-bold">ยกเลิก</button>
+                <button type="submit" class="btn-game min-h-[46px] px-5 py-2.5 rounded-2xl bg-purple-600 text-white font-bold">ยืนยัน</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- ==================== JAVASCRIPT LOGIC ==================== -->
+    <script>
+        // ==========================================
+        // 1. ระบบเสียงประกอบ (Web Audio API ทำงานได้ทันทีบน iPad/Safari)
+        // ==========================================
+        let soundEnabled = true;
+        let audioCtx = null;
+
+        function initAudioContext() {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioContextClass) {
+                    audioCtx = new AudioContextClass();
+                }
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() => {});
+            }
+        }
+
+        // ปลดล็อกระบบเสียงบน iPad/iOS ทันทีที่ผู้ใช้แตะหน้าจอครั้งแรก
+        document.addEventListener('touchstart', initAudioContext, { once: true, passive: true });
+        document.addEventListener('click', initAudioContext, { once: true });
+
+        function playTone(freq, type, duration, delay = 0) {
+            if (!soundEnabled) return;
+            try {
+                initAudioContext();
+                if (!audioCtx) return;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
+                gain.gain.setValueAtTime(0.15, audioCtx.currentTime + delay);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delay + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(audioCtx.currentTime + delay);
+                osc.stop(audioCtx.currentTime + delay + duration);
+            } catch (e) {
+                console.warn('Audio error:', e);
+            }
+        }
+
+        function sfxClick() { playTone(520, 'sine', 0.08); }
+        function sfxCorrect() {
+            playTone(523.25, 'triangle', 0.15, 0);    // C5
+            playTone(659.25, 'triangle', 0.15, 0.1);  // E5
+            playTone(783.99, 'triangle', 0.25, 0.2);  // G5
+        }
+        function sfxWrong() {
+            playTone(250, 'sawtooth', 0.2, 0);
+            playTone(200, 'sawtooth', 0.3, 0.15);
+        }
+        function sfxWin() {
+            const notes = [523.25, 659.25, 783.99, 1046.50];
+            notes.forEach((n, i) => playTone(n, 'triangle', 0.25, i * 0.12));
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const btn = document.getElementById('soundToggleBtn');
+            btn.textContent = soundEnabled ? '🔊' : '🔇';
+            if (soundEnabled) sfxClick();
+        }
+
+        // ==========================================
+        // 2. ข้อมูลหลักสูตรคณิตศาสตร์ (10 บท บทละ 5 ภารกิจ)
+        // ==========================================
+        const CHAPTERS_DATA = [
+            {
+                id: 1,
+                title: "บทที่ 1: จำนวนนับ 1 ถึง 10 และ 0",
+                subtitle: "ฝึกนับสิ่งของและรู้จักตัวเลขแสนสนุก",
+                icon: "🍎",
+                color: "from-rose-400 to-red-500",
+                border: "border-rose-300",
+                unlockCost: 0,
+                missions: [
+                    { id: 1, title: "นับจำนวน 1 - 5", desc: "นับผลไม้แสนอร่อย 1 ถึง 5", type: "count_1_5" },
+                    { id: 2, title: "นับจำนวน 6 - 10", desc: "นับสัตว์น่ารัก 6 ถึง 10", type: "count_6_10" },
+                    { id: 3, title: "รู้จักเลข 0 (ศูนย์)", desc: "ความหมายของความว่างเปล่า", type: "zero_concept" },
+                    { id: 4, title: "เลขฮินดูอารบิกและเลขไทย", desc: "จับคู่เลขไทย ๑ - ๑๐", type: "thai_numerals" },
+                    { id: 5, title: "บอสประจำบทที่ 1", desc: "ทบทวนการนับ 0 ถึง 10", type: "mix_ch1" }
+                ]
+            },
+            {
+                id: 2,
+                title: "บทที่ 2: การบวกผลบวกไม่เกิน 10",
+                subtitle: "รวมกลุ่มสิ่งของและหาผลบวกง่ายๆ",
+                icon: "➕",
+                color: "from-orange-400 to-amber-500",
+                border: "border-orange-300",
+                unlockCost: 5,
+                missions: [
+                    { id: 1, title: "รวมกันได้เท่าไร?", desc: "บวกจำนวนจากรูปภาพ", type: "add_visual_10" },
+                    { id: 2, title: "บวกเลขไม่เกิน 5", desc: "ฝึกคิดเลขเร็วผลบวกไม่เกิน 5", type: "add_up_to_5" },
+                    { id: 3, title: "บวกกับศูนย์ (0)", desc: "อะไรบวกกับ 0 ก็ได้ตัวเดิม", type: "add_zero" },
+                    { id: 4, title: "บวกเลขไม่เกิน 10", desc: "ฝึกบวกจำนวนสองจำนวน", type: "add_up_to_10" },
+                    { id: 5, title: "บอสการบวกไม่เกิน 10", desc: "พิชิตโจทย์บวกแสนสนุก", type: "add_up_to_10" }
+                ]
+            },
+            {
+                id: 3,
+                title: "บทที่ 3: การลบตัวตั้งไม่เกิน 10",
+                subtitle: "เอาออกไป กินไป เหลือเท่าไรนะ?",
+                icon: "➖",
+                color: "from-amber-400 to-yellow-500",
+                border: "border-amber-300",
+                unlockCost: 6,
+                missions: [
+                    { id: 1, title: "เอาออกไปเหลือเท่าไร?", desc: "การลบจากภาพสิ่งของ", type: "sub_visual_10" },
+                    { id: 2, title: "ลบเลขไม่เกิน 5", desc: "ฝึกหาผลลบง่ายๆ", type: "sub_up_to_5" },
+                    { id: 3, title: "ลบด้วยศูนย์ และลบตัวมันเอง", desc: "กฎพิเศษของการลบ", type: "sub_zero_same" },
+                    { id: 4, title: "ลบเลขไม่เกิน 10", desc: "ฝึกคิดเลขเร็วการลบ", type: "sub_up_to_10" },
+                    { id: 5, title: "บอสการลบไม่เกิน 10", desc: "พิชิตด่านการลบสุดท้าทาย", type: "sub_up_to_10" }
+                ]
+            },
+            {
+                id: 4,
+                title: "บทที่ 4: การเปรียบเทียบจำนวน > < =",
+                subtitle: "มากกว่า (>) น้อยกว่า (<) เท่ากับ (=)",
+                icon: "⚖️",
+                color: "from-sky-400 to-blue-600",
+                border: "border-sky-300",
+                unlockCost: 8,
+                missions: [
+                    { id: 1, title: "กลุ่มไหนมากกว่ากัน?", desc: "เปรียบเทียบจำนวนสิ่งของ", type: "compare_visual" },
+                    { id: 2, title: "เครื่องหมาย = และ ≠", desc: "เท่ากันหรือไม่เท่ากัน", type: "compare_equal" },
+                    { id: 3, title: "ปากจระเข้งับตัวมาก (> <)", desc: "เลือกเครื่องหมายให้ถูกต้อง", type: "compare_signs" },
+                    { id: 4, title: "เรียงลำดับจำนวน", desc: "หาจำนวนที่น้อยที่สุด/มากที่สุด", type: "order_numbers" },
+                    { id: 5, title: "บอสตาชั่งวิเศษ", desc: "สุดยอดนักเปรียบเทียบ", type: "compare_signs" }
+                ]
+            },
+            {
+                id: 5,
+                title: "บทที่ 5: จำนวนนับ 11 ถึง 20",
+                subtitle: "รู้จักหลักสิบและหลักหน่วย",
+                icon: "🎈",
+                color: "from-lime-500 to-emerald-500",
+                border: "border-emerald-300",
+                unlockCost: 10,
+                missions: [
+                    { id: 1, title: "นับสิบกับอีกหนึ่งถึงห้า", desc: "จำนวน 11 ถึง 15", type: "count_11_15" },
+                    { id: 2, title: "นับต่อถึงยี่สิบ", desc: "จำนวน 16 ถึง 20", type: "count_16_20" },
+                    { id: 3, title: "หลักสิบและหลักหน่วย", desc: "กระจายตัวเลข 11 - 20", type: "place_value_20" },
+                    { id: 4, title: "เรียงลำดับจำนวน", desc: "ตัวเลขไหนหายไปนะ?", type: "sequence_20" },
+                    { id: 5, title: "บอสจำนวน 11 - 20", desc: "ทดสอบความแม่นยำ 11-20", type: "mix_ch4" }
+                ]
+            },
+            {
+                id: 6,
+                title: "บทที่ 6: บวกและการลบไม่เกิน 20",
+                subtitle: "อัปเกรดพลังสมองบวกลบเลขสองหลัก",
+                icon: "🚀",
+                color: "from-teal-400 to-cyan-600",
+                border: "border-cyan-300",
+                unlockCost: 12,
+                missions: [
+                    { id: 1, title: "บวกครบสิบก่อน", desc: "จับคู่สิบแล้วบวกต่อ", type: "add_make_10" },
+                    { id: 2, title: "การบวกผลบวกไม่เกิน 20", desc: "ฝึกบวกจำนวนถึง 20", type: "add_up_to_20" },
+                    { id: 3, title: "การลบจากจำนวนไม่เกิน 20", desc: "ฝึกหาผลลบไม่เกิน 20", type: "sub_up_to_20" },
+                    { id: 4, title: "หาตัวไม่ทราบค่า", desc: "เติมตัวเลขในช่องว่าง □", type: "missing_num_20" },
+                    { id: 5, title: "บอสบวกลบไม่เกิน 20", desc: "รวมพลคนเก่งบวกลบ", type: "mix_ch5" }
+                ]
+            },
+            {
+                id: 7,
+                title: "บทที่ 7: รูปเรขาคณิต 2D และ 3D",
+                subtitle: "วงกลม สามเหลี่ยม สี่เหลี่ยม และทรงต่างๆ",
+                icon: "🔺",
+                color: "from-indigo-400 to-purple-600",
+                border: "border-indigo-300",
+                unlockCost: 14,
+                missions: [
+                    { id: 1, title: "รู้จักวงกลมและวงรี", desc: "รูปทรงกลมมนไม่มีมุม", type: "shape_round" },
+                    { id: 2, title: "รู้จักรูปสามเหลี่ยม", desc: "มี 3 ด้าน 3 มุม", type: "shape_triangle" },
+                    { id: 3, title: "รู้จักรูปสี่เหลี่ยม", desc: "มี 4 ด้าน 4 มุม", type: "shape_square" },
+                    { id: 4, title: "รูปเรขาคณิตสามมิติและสิ่งของ", desc: "ทรงกลม ทรงกระบอก และของรอบตัว", type: "shape_3d_objects" },
+                    { id: 5, title: "บอสโลกเรขาคณิต", desc: "ทายรูปทรงแสนสนุก", type: "shape_mix" }
+                ]
+            },
+            {
+                id: 8,
+                title: "บทที่ 8: แบบรูปและความสัมพันธ์",
+                subtitle: "สังเกตความสัมพันธ์และทายตัวถัดไป",
+                icon: "🧩",
+                color: "from-violet-500 to-fuchsia-600",
+                border: "border-fuchsia-300",
+                unlockCost: 16,
+                missions: [
+                    { id: 1, title: "แบบรูปซ้ำของสีและรูปภาพ", desc: "ภาพถัดไปคือภาพอะไร?", type: "pattern_emoji" },
+                    { id: 2, title: "แบบรูปขนาดใหญ่-เล็ก", desc: "สังเกตขนาดที่สลับกัน", type: "pattern_size" },
+                    { id: 3, title: "แบบรูปจำนวนเพิ่มขึ้นทีละ 1", desc: "นับเพิ่มทีละ 1", type: "pattern_inc1" },
+                    { id: 4, title: "แบบรูปจำนวนลดลงทีละ 1", desc: "นับถอยหลังทีละ 1", type: "pattern_dec1" },
+                    { id: 5, title: "บอสนักสืบแบบรูป", desc: "ไขปริศนาตัวที่หายไป", type: "pattern_mix" }
+                ]
+            },
+            {
+                id: 9,
+                title: "บทที่ 9: การวัดความยาวและน้ำหนัก",
+                subtitle: "สั้น-ยาว สูง-เตี้ย หนัก-เบา",
+                icon: "📏",
+                color: "from-pink-400 to-rose-600",
+                border: "border-pink-300",
+                unlockCost: 18,
+                missions: [
+                    { id: 1, title: "ยาวกว่า หรือ สั้นกว่า", desc: "เปรียบเทียบความยาวสิ่งของ", type: "measure_length" },
+                    { id: 2, title: "สูงกว่า หรือ เตี้ยกว่า", desc: "ใครสูงที่สุดในกลุ่ม?", type: "measure_height" },
+                    { id: 3, title: "วัดความยาวเป็นหน่วย", desc: "นับจำนวนคลิปหนีบกระดาษ", type: "measure_unit" },
+                    { id: 4, title: "หนักกว่า หรือ เบากว่า", desc: "เปรียบเทียบน้ำหนักสัตว์และสิ่งของ", type: "measure_weight" },
+                    { id: 5, title: "บอสนักวัดตัวจิ๋ว", desc: "รวมโจทย์การวัดและชั่ง", type: "measure_mix" }
+                ]
+            },
+            {
+                id: 10,
+                title: "บทที่ 10: โจทย์ปัญหาแสนสนุก",
+                subtitle: "อ่านเรื่องราวแล้วช่วยกันหาคำตอบ",
+                icon: "🏆",
+                color: "from-amber-500 via-orange-500 to-red-500",
+                border: "border-amber-400",
+                unlockCost: 20,
+                missions: [
+                    { id: 1, title: "ซื้อขนมที่ร้านค้า", desc: "โจทย์ปัญหาการบวกง่ายๆ", type: "word_add" },
+                    { id: 2, title: "แบ่งปันให้เพื่อน", desc: "โจทย์ปัญหาการลบง่ายๆ", type: "word_sub" },
+                    { id: 3, title: "เที่ยวสวนสัตว์แสนสุข", desc: "นับจำนวนสัตว์ในสวนสัตว์", type: "word_zoo" },
+                    { id: 4, title: "งานวันเกิดของฉัน", desc: "เค้ก ลูกโป่ง และของขวัญ", type: "word_party" },
+                    { id: 5, title: "👑 บอสใหญ่แห่งอาณาจักรคณิตศาสตร์", desc: "บททดสอบสุดท้ายสู่แชมป์คณิตศาสตร์!", type: "word_final" }
+                ]
+            }
+        ];
+
+        // ==========================================
+        // 3. การจัดการสถานะผู้เล่น & LocalStorage
+        // ==========================================
+        const STORAGE_KEY = 'math_g1_adventure_save_v1';
+        const TEACHER_PASSWORD_HASH = '7c6fd9a8e1ef9e983d85bf00280754d3967ad8de9834955eb39c9a7047968600';
+
+        let gameState = {
+            spentStars: 0,
+            teacherMode: false,
+            // missionsProgress: { "1-1": { unlocked: true, stars: 3, passed: true }, ... }
+            missions: {
+                "1-1": { unlocked: true, stars: 0, passed: false }
+            }
+        };
+
+        function loadState() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    gameState = { ...gameState, ...parsed };
+                }
+            } catch (e) {
+                console.warn("Could not load save:", e);
+            }
+            // รับประกันว่าด่าน 1-1 ปลดล็อกเสมอ
+            if (!gameState.missions["1-1"]) {
+                gameState.missions["1-1"] = { unlocked: true, stars: 0, passed: false };
+            } else {
+                gameState.missions["1-1"].unlocked = true;
+            }
+            gameState.teacherMode = false;
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...gameState, teacherMode: false }));
+            } catch (e) {
+                console.warn("Could not save state:", e);
+            }
+        }
+
+        function getMissionData(chId, mId) {
+            const key = `${chId}-${mId}`;
+            if (!gameState.missions[key]) {
+                gameState.missions[key] = { unlocked: false, stars: 0, passed: false };
+            }
+            return gameState.missions[key];
+        }
+
+        function isMissionUnlocked(chId, mId) {
+            if (gameState.teacherMode) return true;
+            return getMissionData(chId, mId).unlocked;
+        }
+
+        function isChapterUnlocked(chId) {
+            if (gameState.teacherMode) return true;
+            // บทปลดล็อกถ้าภารกิจที่ 1 ของบทนั้นปลดล็อกแล้ว
+            return getMissionData(chId, 1).unlocked;
+        }
+
+        function getTotalEarnedStars() {
+            let sum = 0;
+            Object.values(gameState.missions).forEach(m => {
+                sum += (m.stars || 0);
+            });
+            return sum;
+        }
+
+        function getAvailableStars() {
+            return Math.max(0, getTotalEarnedStars() - (gameState.spentStars || 0));
+        }
+
+        function getPassedMissionsCount() {
+            let count = 0;
+            Object.values(gameState.missions).forEach(m => {
+                if (m.passed) count++;
+            });
+            return count;
+        }
+
+        // ==========================================
+        // 4. ตัวสร้างโจทย์คณิตศาสตร์แบบสุ่มอัจฉริยะ
+        // ==========================================
+        function randInt(min, max) {
+            return Math.floor(Math.random() * (max - min + 1)) + min;
+        }
+
+        function shuffle(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        function generateOptions(correctAnswer, minVal = 0, maxVal = 20) {
+            const opts = new Set([correctAnswer]);
+            let safety = 0;
+            while (opts.size < 4 && safety < 50) {
+                safety++;
+                const offset = randInt(-4, 4);
+                const candidate = Number(correctAnswer) + offset;
+                if (candidate >= minVal && candidate <= maxVal && candidate !== Number(correctAnswer)) {
+                    opts.add(candidate);
+                }
+            }
+            while (opts.size < 4) {
+                opts.add(opts.size + minVal);
+            }
+            return shuffle(Array.from(opts));
+        }
+
+        const EMOJI_ITEMS = ["🍎", "🍌", "🍓", "🍊", "🐶", "🐱", "🐰", "🐥", "🚗", "⚽", "🌟", "🧁"];
+        const THAI_DIGITS = ["๐", "๑", "๒", "๓", "๔", "๕", "๖", "๗", "๘", "๙", "๑๐"];
+
+        function createQuestionForType(type) {
+            const item = EMOJI_ITEMS[randInt(0, EMOJI_ITEMS.length - 1)];
+
+            switch (type) {
+                // --- บทที่ 1 ---
+                case "count_1_5": {
+                    const n = randInt(1, 5);
+                    return {
+                        visual: Array(n).fill(item).join(" "),
+                        prompt: `นับภาพด้านบน มีทั้งหมดกี่อัน?`,
+                        answer: n,
+                        options: generateOptions(n, 1, 6)
+                    };
+                }
+                case "count_6_10": {
+                    const n = randInt(6, 10);
+                    return {
+                        visual: Array(n).fill(item).join(" "),
+                        prompt: `ช่วยกันนับหน่อย มีทั้งหมดกี่อัน?`,
+                        answer: n,
+                        options: generateOptions(n, 5, 10)
+                    };
+                }
+                case "zero_concept": {
+                    const isZero = Math.random() > 0.35;
+                    if (isZero) {
+                        return {
+                            visual: "🍽️ (จานเปล่า ไม่มีขนมเลย)",
+                            prompt: "ในจานไม่มีขนมอยู่เลย แทนด้วยตัวเลขใด?",
+                            answer: 0,
+                            options: shuffle([0, 1, 2, 5])
+                        };
+                    } else {
+                        const n = randInt(1, 3);
+                        return {
+                            visual: Array(n).fill("🍪").join(" "),
+                            prompt: "ในจานมีคุกกี้กี่ชิ้น?",
+                            answer: n,
+                            options: shuffle([0, 1, 2, 3])
+                        };
+                    }
+                }
+                case "thai_numerals": {
+                    const n = randInt(1, 10);
+                    return {
+                        visual: `<span class="text-6xl font-extrabold text-indigo-600">${THAI_DIGITS[n]}</span>`,
+                        prompt: `เลขไทยตัวนี้ ตรงกับเลขอารบิกตัวใด?`,
+                        answer: n,
+                        options: generateOptions(n, 1, 10)
+                    };
+                }
+                case "mix_ch1": {
+                    const subTypes = ["count_1_5", "count_6_10", "thai_numerals"];
+                    return createQuestionForType(subTypes[randInt(0, subTypes.length - 1)]);
+                }
+
+                // --- บทที่ 2: การบวกไม่เกิน 10 ---
+                case "add_visual_10": {
+                    const a = randInt(1, 5);
+                    const b = randInt(1, 5);
+                    return {
+                        visual: `${Array(a).fill(item).join("")} <span class="mx-2 text-orange-500 font-bold">+</span> ${Array(b).fill(item).join("")}`,
+                        prompt: `${a} + ${b} เท่ากับเท่าไร?`,
+                        answer: a + b,
+                        options: generateOptions(a + b, 2, 10)
+                    };
+                }
+                case "add_up_to_5": {
+                    const a = randInt(1, 4);
+                    const b = randInt(1, 5 - a);
+                    return {
+                        visual: `<span class="text-5xl font-extrabold text-orange-600">${a} + ${b} = ?</span>`,
+                        prompt: `หาผลบวกของ ${a} + ${b}`,
+                        answer: a + b,
+                        options: generateOptions(a + b, 1, 6)
+                    };
+                }
+                case "add_zero": {
+                    const a = randInt(1, 9);
+                    const swap = Math.random() > 0.5;
+                    const expr = swap ? `0 + ${a}` : `${a} + 0`;
+                    return {
+                        visual: `<span class="text-5xl font-extrabold text-amber-600">${expr} = ?</span>`,
+                        prompt: `${expr} ได้คำตอบเท่าไร?`,
+                        answer: a,
+                        options: generateOptions(a, 0, 10)
+                    };
+                }
+                case "add_up_to_10": {
+                    const a = randInt(2, 7);
+                    const b = randInt(1, 10 - a);
+                    return {
+                        visual: `<span class="text-5xl font-extrabold text-orange-600">${a} + ${b} = ?</span>`,
+                        prompt: `รวมกันได้เท่าไร: ${a} + ${b}`,
+                        answer: a + b,
+                        options: generateOptions(a + b, 3, 10)
+                    };
+                }
+
+                // --- บทที่ 3: การลบไม่เกิน 10 ---
+                case "sub_visual_10": {
+                    const total = randInt(3, 8);
+                    const take = randInt(1, total - 1);
+                    const remain = total - take;
+                    const vis = Array(remain).fill(item).join(" ") + " " + Array(take).fill(`<span class="opacity-30 line-through">${item}</span>`).join(" ");
+                    return {
+                        visual: vis,
+                        prompt: `มี ${total} เอาออกไป ${take} เหลือกี่อัน? (${total} - ${take})`,
+                        answer: remain,
+                        options: generateOptions(remain, 0, 9)
+                    };
+                }
+                case "sub_up_to_5": {
+                    const a = randInt(2, 5);
+                    const b = randInt(1, a);
+                    return {
+                        visual: `<span class="text-5xl font-extrabold text-rose-600">${a} - ${b} = ?</span>`,
+                        prompt: `หาผลลบของ ${a} - ${b}`,
+                        answer: a - b,
+                        options: generateOptions(a - b, 0, 5)
+                    };
+                }
+                case "sub_zero_same": {
+                    const a = randInt(2, 9);
+                    const isSame = Math.random() > 0.5;
+                    if (isSame) {
+                        return {
+                            visual: `<span class="text-5xl font-extrabold text-rose-600">${a} - ${a} = ?</span>`,
+                            prompt: `มีอยู่ ${a} เอาออกไปทั้งหมด ${a} เหลือเท่าไร?`,
+                            answer: 0,
+                            options: shuffle([0, 1, a, a + 1])
+                        };
+                    } else {
+                        return {
+                            visual: `<span class="text-5xl font-extrabold text-rose-600">${a} - 0 = ?</span>`,
+                            prompt: `มีอยู่ ${a} ไม่ได้เอาออกไปเลย (${a} - 0)`,
+                            answer: a,
+                            options: shuffle([0, a, a - 1, a + 1])
+                        };
+                    }
+                }
+                case "sub_up_to_10": {
+                    const a = randInt(5, 10);
+                    const b = randInt(1, a - 1);
+                    return {
+                        visual: `<span class="text-5xl font-extrabold text-rose-600">${a} - ${b} = ?</span>`,
+                        prompt: `หาคำตอบ: ${a} - ${b}`,
+                        answer: a - b,
+                        options: generateOptions(a - b, 0, 9)
+                    };
+                }
+
+                // --- บทที่ 4: จำนวนนับ 11 ถึง 20 ---
+                case "count_11_15": {
+                    const n = randInt(11, 15);
+                    return {
+                        visual: `<div class="text-2xl sm:text-3xl leading-snug">${Array(10).fill("⭐").join("")}<br><span class="text-sm text-slate-500">(กลุ่มละ 10)</span> + ${Array(n - 10).fill("⭐").join("")}</div>`,
+                        prompt: `10 กับอีก ${n - 10} รวมเป็นจำนวนใด?`,
+                        answer: n,
+                        options: generateOptions(n, 11, 16)
+                    };
+                }
+                case "count_16_20": {
+                    const n = randInt(16, 20);
+                    return {
+                        visual: `<div class="text-2xl sm:text-3xl leading-snug">🔟 + ${Array(n - 10).fill("🎈").join("")}</div>`,
+                        prompt: `10 กับอีก ${n - 10} คือจำนวนใด?`,
+                        answer: n,
+                        options: generateOptions(n, 15, 20)
+                    };
+                }
+                case "place_value_20": {
+                    const n = randInt(11, 19);
+                    const unit = n - 10;
+                    return {
+                        visual: `<span class="text-5xl font-extrabold text-emerald-600">${n}</span>`,
+                        prompt: `เลข ${n} เขียนในรูปกระจายได้อย่างไร?`,
+                        answer: `10 + ${unit}`,
+                        options: shuffle([`10 + ${unit}`, `1 + ${unit}`, `20 + ${unit}`, `${unit} + 0`])
+                    };
+                }
+                case "sequence_20": {
+                    const start = randInt(11, 17);
+                    return {
+                        visual: `<span class="text-4xl font-extrabold text-emerald-700">${start} , ${start + 1} , <span class="text-rose-500">?</span> , ${start + 3}</span>`,
+                        prompt: `ตัวเลขที่หายไปคือจำนวนใด?`,
+                        answer: start + 2,
+                        options: generateOptions(start + 2, 11, 20)
+                    };
+                }
+                case "mix_ch4": {
+                    const sub = ["count_11_15", "place_value_20", "sequence_20"];
+                    return createQuestionForType(sub[randInt(0, 2)]);
+                }
+
+                // --- บทที่ 5: บวกลบไม่เกิน 20 ---
+                case "add_make_10": {
+                    const a = randInt(6, 9);
+                    const need = 10 - a;
+                    return {
+                        visual: `<span class="text-5xl font-extrabold text-cyan-600">${a} + ? = 10</span>`,
+                        prompt: `${a} บวกกับอะไรแล้วได้ครบ 10 พอดี?`,
+                        answer: need,
+                        options: generateOptions(need, 1, 6)
+                    };
+                }
+                case "add_up_to_20": {
+                    const a = randInt(8, 14);
+                    const b = randInt(2, 20 - a);
+                    return {
+                        visual: `<span class="text-5xl font-extrabold text-cyan-600">${a} + ${b} = ?</span>`,
+                        prompt: `หาผลบวกของ ${a} + ${b}`,
+                        answer: a + b,
+                        options: generateOptions(a + b, 10, 20)
+                    };
+                }
+                case "sub_up_to_20": {
+                    const a = randInt(12, 20);
+                    const b = randInt(2, 9);
+                    return {
+                        visual: `<span class="text-5xl font-extrabold text-teal-600">${a} - ${b} = ?</span>`,
+                        prompt: `หาผลลบของ ${a} - ${b}`,
+                        answer: a - b,
+                        options: generateOptions(a - b, 3, 18)
+                    };
+                }
+                case "missing_num_20": {
+                    const ans = randInt(2, 8);
+                    const a = randInt(5, 11);
+                    const total = a + ans;
+                    return {
+                        visual: `<span class="text-5xl font-extrabold text-indigo-600">${a} + □ = ${total}</span>`,
+                        prompt: `ควรเติมตัวเลขใดลงในช่อง □ ?`,
+                        answer: ans,
+                        options: generateOptions(ans, 1, 10)
+                    };
+                }
+                case "mix_ch5": {
+                    const sub = ["add_up_to_20", "sub_up_to_20", "missing_num_20"];
+                    return createQuestionForType(sub[randInt(0, 2)]);
+                }
+
+                // --- บทที่ 6: การเปรียบเทียบ ---
+                case "compare_visual": {
+                    const a = randInt(2, 7);
+                    let b = randInt(2, 7);
+                    if (a === b) b = a + 1;
+                    const ans = a > b ? "กลุ่มซ้าย (🍎)" : "กลุ่มขวา (🍊)";
+                    return {
+                        visual: `<div class="flex items-center justify-around w-full text-2xl">
+                            <div class="bg-white p-2 rounded-xl border">ซ้าย: ${Array(a).fill("🍎").join("")}</div>
+                            <span class="font-bold text-slate-400">VS</span>
+                            <div class="bg-white p-2 rounded-xl border">ขวา: ${Array(b).fill("🍊").join("")}</div>
+                        </div>`,
+                        prompt: `กลุ่มไหนมีจำนวน "มากกว่า" กัน?`,
+                        answer: ans,
+                        options: ["กลุ่มซ้าย (🍎)", "กลุ่มขวา (🍊)", "เท่ากันทั้งสองกลุ่ม", "บอกไม่ได้"]
+                    };
+                }
+                case "compare_equal": {
+                    const a = randInt(4, 15);
+                    const isEq = Math.random() > 0.5;
+                    const b = isEq ? a : a + randInt(1, 3);
+                    return {
+                        visual: `<span class="text-5xl font-extrabold text-blue-600">${a}  [ ? ]  ${b}</span>`,
+                        prompt: `จำนวน ${a} กับ ${b} เท่ากันหรือไม่?`,
+                        answer: isEq ? "= (เท่ากับ)" : "≠ (ไม่เท่ากับ)",
+                        options: ["= (เท่ากับ)", "≠ (ไม่เท่ากับ)"]
+                    };
+                }
+                case "compare_signs": {
+                    const a = randInt(3, 19);
+                    let b = randInt(3, 19);
+                    if (a === b) b = a + 1;
+                    const sign = a > b ? ">" : "<";
+                    return {
+                        visual: `<span class="text-5xl font-extrabold text-sky-600">${a}  🐊  ${b}</span>`,
+                        prompt: `เติมเครื่องหมายใดให้ถูกต้อง? (${a} ___ ${b})`,
+                        answer: sign,
+                        options: [">", "<", "="]
+                    };
+                }
+                case "order_numbers": {
+                    const nums = shuffle([randInt(1, 5), randInt(6, 12), randInt(13, 20)]);
+                    const askMax = Math.random() > 0.5;
+                    const ans = askMax ? Math.max(...nums) : Math.min(...nums);
+                    return {
+                        visual: `<span class="text-4xl font-extrabold text-indigo-600 tracking-wider">${nums.join("  ,  ")}</span>`,
+                        prompt: `จำนวนใด "${askMax ? "มากที่สุด" : "น้อยที่สุด"}"?`,
+                        answer: ans,
+                        options: shuffle([...nums, randInt(1, 20)])
+                    };
+                }
+
+                // --- บทที่ 7: รูปเรขาคณิต ---
+                case "shape_round": {
+                    const isCircle = Math.random() > 0.5;
+                    return {
+                        visual: isCircle
+                            ? `<div class="w-24 h-24 rounded-full bg-rose-500 shadow-md"></div>`
+                            : `<div class="w-32 h-20 rounded-full bg-amber-400 shadow-md"></div>`,
+                        prompt: `รูปเรขาคณิตนี้เรียกว่าอะไร?`,
+                        answer: isCircle ? "รูปวงกลม" : "รูปวงรี",
+                        options: shuffle(["รูปวงกลม", "รูปวงรี", "รูปสามเหลี่ยม", "รูปสี่เหลี่ยม"])
+                    };
+                }
+                case "shape_triangle": {
+                    return {
+                        visual: `<svg width="100" height="90" viewBox="0 0 100 90"><polygon points="50,5 95,85 5,85" fill="#10b981"/></svg>`,
+                        prompt: `รูปที่มี 3 ด้าน 3 มุม เรียกว่ารูปอะไร?`,
+                        answer: "รูปสามเหลี่ยม",
+                        options: shuffle(["รูปสามเหลี่ยม", "รูปสี่เหลี่ยม", "รูปวงกลม", "รูปวงรี"])
+                    };
+                }
+                case "shape_square": {
+                    return {
+                        visual: `<div class="w-24 h-24 bg-sky-500 rounded-md shadow-md"></div>`,
+                        prompt: `รูปที่มี 4 ด้าน 4 มุม เรียกว่ารูปอะไร?`,
+                        answer: "รูปสี่เหลี่ยม",
+                        options: shuffle(["รูปสี่เหลี่ยม", "รูปสามเหลี่ยม", "รูปวงกลม", "รูปวงรี"])
+                    };
+                }
+                case "shape_objects": {
+                    const items = [
+                        { emoji: "🍕 (พิซซ่า 1 ชิ้น)", ans: "รูปสามเหลี่ยม" },
+                        { emoji: "🕒 (นาฬิกาแขวนผนัง)", ans: "รูปวงกลม" },
+                        { emoji: "📘 (หนังสือเรียน)", ans: "รูปสี่เหลี่ยม" },
+                        { emoji: "🥚 (ไข่ไก่)", ans: "รูปวงรี" }
+                    ];
+                    const pick = items[randInt(0, items.length - 1)];
+                    return {
+                        visual: `<span class="text-4xl font-bold">${pick.emoji}</span>`,
+                        prompt: `สิ่งของนี้มีลักษณะคล้ายรูปเรขาคณิตใด?`,
+                        answer: pick.ans,
+                        options: shuffle(["รูปวงกลม", "รูปวงรี", "รูปสามเหลี่ยม", "รูปสี่เหลี่ยม"])
+                    };
+                }
+                case "shape_3d_objects": {
+                    const items3d = [
+                        { emoji: "⚽ (ลูกฟุตบอล)", ans: "ทรงกลม" },
+                        { emoji: "🥫 (กระป๋องน้ำอัดลม)", ans: "ทรงกระบอก" },
+                        { emoji: "📦 (กล่องของขวัญ)", ans: "ทรงสี่เหลี่ยมมุมฉาก" },
+                        { emoji: "🍦 (โคนไอศกรีม)", ans: "กรวย" }
+                    ];
+                    const pick = items3d[randInt(0, items3d.length - 1)];
+                    return {
+                        visual: `<span class="text-4xl font-bold">${pick.emoji}</span>`,
+                        prompt: `สิ่งของนี้มีลักษณะคล้ายรูปเรขาคณิตสามมิติใด?`,
+                        answer: pick.ans,
+                        options: shuffle(["ทรงกลม", "ทรงกระบอก", "ทรงสี่เหลี่ยมมุมฉาก", "กรวย"])
+                    };
+                }
+                case "shape_mix": {
+                    const sub = ["shape_round", "shape_triangle", "shape_square", "shape_objects", "shape_3d_objects"];
+                    return createQuestionForType(sub[randInt(0, sub.length - 1)]);
+                }
+            }
+        }
+
+        // ==========================================
+        // 5. การแสดงผล UI (หน้าแผนที่บทเรียน & หน้าภารกิจ)
+        // ==========================================
+        let currentChapterId = null;
+
+        function updateHeaderStats() {
+            const availStars = getAvailableStars();
+            const passedCount = getPassedMissionsCount();
+            const pct = Math.round((passedCount / 50) * 100);
+
+            document.getElementById('availableStarsDisplay').textContent = availStars;
+            document.getElementById('overallProgressText').textContent = `${passedCount}/50 ด่าน`;
+            const mobileProg = document.getElementById('mobileProgressText');
+            if (mobileProg) mobileProg.textContent = `${passedCount}/50`;
+            document.getElementById('overallProgressBar').style.width = `${pct}%`;
+
+            // อัปเดตยศตามจำนวนด่านที่ผ่าน
+            let rank = "นักสำรวจตัวน้อย 🌱";
+            if (passedCount >= 45) rank = "ปรมาจารย์คณิตศาสตร์ 👑";
+            else if (passedCount >= 30) rank = "อัศวินตัวเลขผู้เก่งกาจ 🛡️";
+            else if (passedCount >= 15) rank = "นักคิดเลขเร็วรุ่นจิ๋ว 🚀";
+            else if (passedCount >= 5) rank = "ผู้กล้าแห่งดินแดนตัวเลข ⭐";
+
+            document.getElementById('playerRankText').textContent = `ยศ: ${rank}`;
+
+            // ปุ่มโหมดคุณครู
+            const tBtn = document.getElementById('teacherModeBtn');
+            if (gameState.teacherMode) {
+                tBtn.textContent = "🔓 โหมดคุณครู: เปิด (ปลดล็อกทั้งหมด)";
+                tBtn.className = "px-3 py-2 rounded-xl text-xs sm:text-sm font-bold bg-purple-600 text-white border-2 border-purple-700 shadow";
+            } else {
+                tBtn.textContent = "🔒 โหมดคุณครู: ปิด";
+                tBtn.className = "px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-purple-100 hover:bg-purple-200 text-purple-700 border-2 border-purple-300 transition";
+            }
+        }
+
+        function renderChapters() {
+            const grid = document.getElementById('chaptersGrid');
+            grid.innerHTML = '';
+
+            CHAPTERS_DATA.forEach(ch => {
+                const unlocked = isChapterUnlocked(ch.id);
+                let chStars = 0;
+                let chPassed = 0;
+                ch.missions.forEach(m => {
+                    const md = getMissionData(ch.id, m.id);
+                    chStars += md.stars;
+                    if (md.passed) chPassed++;
+                });
+
+                const card = document.createElement('div');
+                card.className = `relative rounded-3xl p-5 bg-white shadow-md border-4 ${unlocked ? ch.border + ' hover:shadow-xl hover:-translate-y-1 cursor-pointer' : 'border-slate-300 opacity-90'} transition-all duration-200 flex flex-col justify-between`;
+
+                if (unlocked) {
+                    card.onclick = () => openChapter(ch.id);
+                }
+
+                card.innerHTML = `
+                    <div class="flex items-start gap-4">
+                        <div class="w-16 h-16 rounded-2xl bg-gradient-to-br ${unlocked ? ch.color : 'from-slate-400 to-slate-500'} flex items-center justify-center text-3xl sm:text-4xl text-white shadow-md shrink-0">
+                            ${unlocked ? ch.icon : '🔒'}
+                        </div>
+                        <div class="flex-1">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${unlocked ? 'bg-sky-100 text-sky-700' : 'bg-slate-200 text-slate-600'}">
+                                    ${chPassed === 5 ? '✅ ผ่านครบแล้ว!' : `ผ่าน ${chPassed}/5 ภารกิจ`}
+                                </span>
+                                <span class="text-sm font-extrabold text-amber-500 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
+                                    ⭐ ${chStars}/15
+                                </span>
+                            </div>
+                            <h4 class="text-lg sm:text-xl font-extrabold text-slate-800 mt-1.5">${ch.title}</h4>
+                            <p class="text-sm text-slate-500 mt-0.5">${ch.subtitle}</p>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+                        <!-- แถบจุดแสดง 5 ภารกิจ -->
+                        <div class="flex items-center gap-1.5">
+                            ${ch.missions.map(m => {
+                                const md = getMissionData(ch.id, m.id);
+                                return `<span class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${md.passed ? 'bg-emerald-500 text-white' : (isMissionUnlocked(ch.id, m.id) ? 'bg-sky-200 text-sky-800' : 'bg-slate-200 text-slate-400')}">${m.id}</span>`;
+                            }).join('')}
+                        </div>
+
+                        ${unlocked
+                            ? `<span class="text-sm font-bold text-sky-600 flex items-center gap-1">เข้าเรียน ➡️</span>`
+                            : `<button onclick="event.stopPropagation(); promptUnlockChapter(${ch.id})" class="btn-game text-xs sm:text-sm font-bold bg-amber-400 hover:bg-amber-500 text-slate-900 px-3 py-1.5 rounded-xl flex items-center gap-1">
+                                🔓 ใช้ ${ch.unlockCost} ⭐ ปลดล็อก
+                               </button>`
+                        }
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function goHome() {
+            sfxClick();
+            currentChapterId = null;
+            document.getElementById('missionsView').classList.add('hidden');
+            document.getElementById('chaptersView').classList.remove('hidden');
+            updateHeaderStats();
+            renderChapters();
+        }
+
+        function openChapter(chId) {
+            sfxClick();
+            currentChapterId = chId;
+            const ch = CHAPTERS_DATA.find(c => c.id === chId);
+            if (!ch) return;
+
+            document.getElementById('chaptersView').classList.add('hidden');
+            document.getElementById('missionsView').classList.remove('hidden');
+
+            const header = document.getElementById('selectedChapterHeader');
+            header.className = `rounded-3xl p-5 sm:p-7 text-white shadow-lg mb-6 bg-gradient-to-r ${ch.color} flex flex-col sm:flex-row items-center justify-between gap-4`;
+            header.innerHTML = `
+                <div class="flex items-center gap-4">
+                    <div class="text-5xl sm:text-6xl bg-white/20 p-3 rounded-2xl">${ch.icon}</div>
+                    <div>
+                        <h2 class="text-xl sm:text-3xl font-extrabold">${ch.title}</h2>
+                        <p class="text-white/90 text-sm sm:text-base mt-1">${ch.subtitle}</p>
+                    </div>
+                </div>
+                <div class="bg-white/20 backdrop-blur-sm px-4 py-2 rounded-2xl text-center shrink-0">
+                    <span class="text-xs block font-semibold">กฎการผ่านด่าน</span>
+                    <span class="text-sm font-bold">ตอบถูก 3/5 ข้อขึ้นไป</span>
+                </div>
+            `;
+
+            renderMissionsList(ch);
+        }
+
+        function renderMissionsList(ch) {
+            const list = document.getElementById('missionsList');
+            list.innerHTML = '';
+
+            ch.missions.forEach((m, index) => {
+                const md = getMissionData(ch.id, m.id);
+                const unlocked = isMissionUnlocked(ch.id, m.id);
+                const isBoss = m.id === 5;
+                const starUnlockCost = 3; // ใช้ 3 ดาวปลดล็อกภารกิจย่อยได้
+
+                const card = document.createElement('div');
+                card.className = `rounded-3xl p-5 flex flex-col justify-between text-center border-4 transition-all ${
+                    unlocked
+                        ? (isBoss ? 'bg-amber-50 border-amber-400 shadow-lg' : 'bg-white border-sky-300 shadow-md hover:shadow-xl hover:-translate-y-1')
+                        : 'bg-slate-100 border-slate-300 opacity-85'
+                }`;
+
+                // แสดงดาว 3 ดวง
+                let starsHtml = '';
+                for (let s = 1; s <= 3; s++) {
+                    starsHtml += `<span class="text-2xl ${s <= md.stars ? 'opacity-100' : 'opacity-25 grayscale'}">⭐</span>`;
+                }
+
+                card.innerHTML = `
+                    <div>
+                        <div class="inline-block px-3 py-1 rounded-full text-xs font-extrabold mb-3 ${
+                            isBoss ? 'bg-rose-500 text-white' : (unlocked ? 'bg-sky-100 text-sky-700' : 'bg-slate-200 text-slate-500')
+                        }">
+                            ${isBoss ? '👑 ภารกิจที่ 5 (บอส)' : `ภารกิจที่ ${m.id}`}
+                        </div>
+
+                        <div class="text-4xl mb-2">
+                            ${unlocked ? (md.passed ? '🏆' : (isBoss ? '🐲' : '🎯')) : '🔒'}
+                        </div>
+
+                        <h4 class="text-base sm:text-lg font-extrabold text-slate-800 leading-snug mb-1">
+                            ${m.title}
+                        </h4>
+                        <p class="text-xs text-slate-500 mb-3">
+                            ${m.desc}
+                        </p>
+                    </div>
+
+                    <div>
+                        <div class="flex justify-center gap-1 mb-4">
+                            ${starsHtml}
+                        </div>
+
+                        ${unlocked
+                            ? `<button onclick="startMission(${ch.id}, ${m.id})" class="btn-game w-full py-2.5 px-4 rounded-2xl font-bold text-white ${
+                                md.passed ? 'bg-emerald-500 hover:bg-emerald-600' : 'bg-sky-500 hover:bg-sky-600'
+                              }">
+                                ${md.passed ? 'เล่นอีกครั้ง 🔄' : 'เริ่มเล่น ▶'}
+                               </button>`
+                            : `<button onclick="promptUnlockMission(${ch.id}, ${m.id}, ${starUnlockCost})" class="btn-game w-full py-2 px-3 rounded-2xl font-bold text-xs bg-amber-400 hover:bg-amber-500 text-slate-900">
+                                🔓 ใช้ ${starUnlockCost} ⭐ ปลดล็อก
+                               </button>`
+                        }
+                    </div>
+                `;
+                list.appendChild(card);
+            });
+        }
+
+        // ==========================================
+        // 6. ระบบใช้ดาวปลดล็อกด่าน & Dialog
+        // ==========================================
+        function showDialog({ icon, title, message, buttons }) {
+            const dlg = document.getElementById('customDialog');
+            document.getElementById('dialogIcon').textContent = icon;
+            document.getElementById('dialogTitle').textContent = title;
+            document.getElementById('dialogMessage').textContent = message;
+
+            const actions = document.getElementById('dialogActions');
+            actions.innerHTML = '';
+            buttons.forEach(btn => {
+                const b = document.createElement('button');
+                b.textContent = btn.label;
+                b.className = btn.className;
+                b.onclick = () => {
+                    dlg.classList.add('hidden');
+                    if (btn.onClick) btn.onClick();
+                };
+                actions.appendChild(b);
+            });
+
+            dlg.classList.remove('hidden');
+        }
+
+        function promptUnlockChapter(chId) {
+            sfxClick();
+            const ch = CHAPTERS_DATA.find(c => c.id === chId);
+            const avail = getAvailableStars();
+
+            if (avail < ch.unlockCost) {
+                sfxWrong();
+                showDialog({
+                    icon: '⭐',
+                    title: 'ดาวสะสมยังไม่พอจ้า!',
+                    message: `การปลดล็อก "${ch.title}" ต้องใช้ ${ch.unlockCost} ดาว แต่ตอนนี้หนูมี ${avail} ดาว ลองกลับไปเก็บดาวเพิ่มในด่านก่อนหน้านะ!`,
+                    buttons: [
+                        { label: 'ตกลง สู้ๆ! 💪', className: 'btn-game px-6 py-2.5 rounded-2xl bg-sky-500 text-white font-bold' }
+                    ]
+                });
+                return;
+            }
+
+            showDialog({
+                icon: '🔓',
+                title: `ปลดล็อก ${ch.title}?`,
+                message: `ใช้ดาวสะสม ${ch.unlockCost} ⭐ (จากที่มี ${avail} ⭐) เพื่อเปิดบทเรียนนี้ทันทีเลยไหม?`,
+                buttons: [
+                    {
+                        label: 'ยกเลิก',
+                        className: 'btn-game px-5 py-2.5 rounded-2xl bg-slate-200 text-slate-700 font-bold'
+                    },
+                    {
+                        label: `ใช้ ${ch.unlockCost} ⭐ ปลดล็อก!`,
+                        className: 'btn-game px-5 py-2.5 rounded-2xl bg-amber-400 text-slate-900 font-bold',
+                        onClick: () => {
+                            sfxWin();
+                            gameState.spentStars += ch.unlockCost;
+                            getMissionData(chId, 1).unlocked = true;
+                            saveState();
+                            updateHeaderStats();
+                            renderChapters();
+                        }
+                    }
+                ]
+            });
+        }
+
+        function promptUnlockMission(chId, mId, cost) {
+            sfxClick();
+            const avail = getAvailableStars();
+            if (avail < cost) {
+                sfxWrong();
+                showDialog({
+                    icon: '⭐',
+                    title: 'ดาวไม่พอปลดล็อกภารกิจ',
+                    message: `ต้องใช้ ${cost} ดาว เพื่อปลดล็อกภารกิจนี้ (ตอนนี้มี ${avail} ดาว) หรือผ่านภารกิจก่อนหน้าเพื่อปลดล็อกฟรี!`,
+                    buttons: [
+                        { label: 'เข้าใจแล้ว', className: 'btn-game px-6 py-2.5 rounded-2xl bg-sky-500 text-white font-bold' }
+                    ]
+                });
+                return;
+            }
+
+            showDialog({
+                icon: '🗝️',
+                title: `ปลดล็อกภารกิจที่ ${mId}?`,
+                message: `ใช้ดาวสะสม ${cost} ⭐ เพื่อข้ามมาเล่นภารกิจนี้ทันทีเลยไหม?`,
+                buttons: [
+                    { label: 'ยกเลิก', className: 'btn-game px-5 py-2.5 rounded-2xl bg-slate-200 text-slate-700 font-bold' },
+                    {
+                        label: `ใช้ ${cost} ⭐ ปลดล็อก`,
+                        className: 'btn-game px-5 py-2.5 rounded-2xl bg-amber-400 text-slate-900 font-bold',
+                        onClick: () => {
+                            sfxWin();
+                            gameState.spentStars += cost;
+                            getMissionData(chId, mId).unlocked = true;
+                            saveState();
+                            updateHeaderStats();
+                            const ch = CHAPTERS_DATA.find(c => c.id === chId);
+                            renderMissionsList(ch);
+                        }
+                    }
+                ]
+            });
+        }
+
+        function toggleTeacherMode() {
+            sfxClick();
+            if (!gameState.teacherMode) {
+                document.getElementById('teacherPasswordInput').value = '';
+                document.getElementById('teacherPasswordError').classList.add('hidden');
+                document.getElementById('teacherPasswordDialog').classList.remove('hidden');
+                document.getElementById('teacherPasswordInput').focus();
+                return;
+            }
+
+            gameState.teacherMode = false;
+            saveState();
+            updateHeaderStats();
+            if (currentChapterId) {
+                const ch = CHAPTERS_DATA.find(c => c.id === currentChapterId);
+                renderMissionsList(ch);
+            } else {
+                renderChapters();
+            }
+        }
+
+        function closeTeacherPasswordDialog() {
+            document.getElementById('teacherPasswordDialog').classList.add('hidden');
+            document.getElementById('teacherPasswordInput').value = '';
+            document.getElementById('teacherPasswordError').classList.add('hidden');
+        }
+
+        async function submitTeacherPassword(event) {
+            event.preventDefault();
+            const input = document.getElementById('teacherPasswordInput');
+            const errorMessage = document.getElementById('teacherPasswordError');
+
+            try {
+                const passwordBytes = new TextEncoder().encode(input.value);
+                const passwordHash = await window.crypto.subtle.digest('SHA-256', passwordBytes);
+                const hashText = Array.from(new Uint8Array(passwordHash), byte => byte.toString(16).padStart(2, '0')).join('');
+                if (hashText !== TEACHER_PASSWORD_HASH) {
+                    errorMessage.textContent = 'รหัสผ่านไม่ถูกต้อง กรุณาลองอีกครั้ง';
+                    errorMessage.classList.remove('hidden');
+                    input.value = '';
+                    input.focus();
+                    return;
+                }
+            } catch (error) {
+                console.error('Teacher mode password verification failed:', error);
+                errorMessage.textContent = 'ไม่สามารถตรวจสอบรหัสผ่านได้ กรุณาลองเปิดหน้าเกมใหม่';
+                errorMessage.classList.remove('hidden');
+                return;
+            }
+
+            closeTeacherPasswordDialog();
+            gameState.teacherMode = true;
+            saveState();
+            updateHeaderStats();
+            if (currentChapterId) {
+                const ch = CHAPTERS_DATA.find(c => c.id === currentChapterId);
+                renderMissionsList(ch);
+            } else {
+                renderChapters();
+            }
+        }
+
+        function showIosGuide() {
+            sfxClick();
+            showDialog({
+                icon: '📱',
+                title: 'วิธีเพิ่มเกมลงหน้าจอ iPhone & iPad',
+                message: '1. เปิดหน้าเว็บนี้ด้วยแอป Safari บน iPhone หรือ iPad\n2. แตะปุ่ม "แชร์" (รูปสี่เหลี่ยมมีลูกศรชี้ขึ้น ⬆️ อยู่แถบด้านล่างบน iPhone หรือมุมขวาบนบน iPad)\n3. เลื่อนลงแล้วแตะ "เพิ่มไปยังหน้าจอโฮม" (Add to Home Screen)\n4. กด "เพิ่ม" ก็จะได้ไอคอนเกมไว้กดเล่นเต็มจอเหมือนแอปเลย!',
+                buttons: [
+                    { label: 'เยี่ยมเลย เข้าใจแล้ว! 👍', className: 'btn-game min-h-[46px] px-6 py-2.5 rounded-2xl bg-sky-500 text-white font-bold' }
+                ]
+            });
+        }
+
+        function confirmResetProgress() {
+            sfxClick();
+            showDialog({
+                icon: '⚠️',
+                title: 'เริ่มเกมใหม่ทั้งหมด?',
+                message: 'ดาวสะสมและด่านที่ผ่านทั้งหมดจะถูกรีเซ็ตกลับไปเริ่มต้นที่ บทที่ 1 ภารกิจที่ 1 แน่ใจนะ?',
+                buttons: [
+                    { label: 'ยกเลิก', className: 'btn-game px-5 py-2.5 rounded-2xl bg-slate-200 text-slate-700 font-bold' },
+                    {
+                        label: 'รีเซ็ตเลย',
+                        className: 'btn-game px-5 py-2.5 rounded-2xl bg-rose-500 text-white font-bold',
+                        onClick: () => {
+                            localStorage.removeItem(STORAGE_KEY);
+                            gameState = {
+                                spentStars: 0,
+                                teacherMode: false,
+                                missions: { "1-1": { unlocked: true, stars: 0, passed: false } }
+                            };
+                            saveState();
+                            goHome();
+                        }
+                    }
+                ]
+            });
+        }
+
+        // ==========================================
+        // 7. ระบบการเล่นมินิเกมในแต่ละภารกิจ (5 ข้อ)
+        // ==========================================
+        let activeSession = {
+            chId: 1,
+            mId: 1,
+            questions: [],
+            currentIndex: 0,
+            score: 0,
+            results: [], // true / false per question
+            answeredCurrent: false
+        };
+
+        function startMission(chId, mId) {
+            sfxClick();
+            const ch = CHAPTERS_DATA.find(c => c.id === chId);
+            const mission = ch.missions.find(m => m.id === mId);
+
+            // สร้างโจทย์ 5 ข้อ
+            const qs = [];
+            for (let i = 0; i < 5; i++) {
+                qs.push(createQuestionForType(mission.type));
+            }
+
+            activeSession = {
+                chId,
+                mId,
+                questions: qs,
+                currentIndex: 0,
+                score: 0,
+                results: [],
+                answeredCurrent: false
+            };
+
+            document.getElementById('gameChapterTag').textContent = `บทที่ ${chId}`;
+            document.getElementById('gameMissionTitle').textContent = `ภารกิจที่ ${mId}: ${mission.title}`;
+            document.getElementById('quizBody').classList.remove('hidden');
+            document.getElementById('resultBody').classList.add('hidden');
+            document.getElementById('gameModal').classList.remove('hidden');
+
+            renderQuestion();
+        }
+
+        function renderQuestion() {
+            const { questions, currentIndex, score, results } = activeSession;
+            const q = questions[currentIndex];
+            activeSession.answeredCurrent = false;
+
+            document.getElementById('currentScoreText').textContent = score;
+            document.getElementById('questionVisual').innerHTML = q.visual;
+            document.getElementById('questionPrompt').textContent = q.prompt;
+            const feedbackBanner = document.getElementById('feedbackBanner');
+            feedbackBanner.className = 'hidden mt-3.5 sm:mt-5 p-3 sm:p-4 rounded-2xl text-center font-bold text-base sm:text-lg animate-pop';
+            feedbackBanner.textContent = '';
+
+            // อัปเดตจุด 5 ข้อ
+            const dots = document.getElementById('questionDots');
+            dots.innerHTML = '';
+            for (let i = 0; i < 5; i++) {
+                let bg = 'bg-slate-200 text-slate-500';
+                if (i < results.length) {
+                    bg = results[i] ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white';
+                } else if (i === currentIndex) {
+                    bg = 'bg-sky-500 text-white ring-2 ring-sky-300 scale-110';
+                }
+                dots.innerHTML += `<span class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold transition ${bg}">${i + 1}</span>`;
+            }
+            // สร้างปุ่มตัวเลือก (ปรับ Layout อัตโนมัติบน iPhone ถ้าข้อความยาวให้เรียง 1 คอลัมน์ ถ้าตัวเลขสั้นเรียง 2 คอลัมน์)
+            const optsBox = document.getElementById('optionsContainer');
+            optsBox.innerHTML = '';
+            const hasLongOption = q.options.some(opt => String(opt).length > 8);
+            optsBox.className = hasLongOption
+                ? 'grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-4'
+                : 'grid grid-cols-2 gap-2.5 sm:gap-4';
+
+            const colors = [
+                'bg-sky-100 hover:bg-sky-200 border-sky-300 text-sky-900',
+                'bg-amber-100 hover:bg-amber-200 border-amber-300 text-amber-900',
+                'bg-emerald-100 hover:bg-emerald-200 border-emerald-300 text-emerald-900',
+                'bg-purple-100 hover:bg-purple-200 border-purple-300 text-purple-900'
+            ];
+
+            q.options.forEach((opt, idx) => {
+                const btn = document.createElement('button');
+                const textSizeClass = hasLongOption ? 'text-base sm:text-xl' : 'text-xl sm:text-2xl';
+                btn.className = `btn-game min-h-[54px] sm:min-h-[72px] py-3 sm:py-4 px-3 sm:px-5 rounded-2xl border-3 font-extrabold ${textSizeClass} transition leading-snug`;
+                btn.textContent = opt;
+                btn.onclick = () => handleAnswer(opt, btn);
+                optsBox.appendChild(btn);
+            });
+        }
+
+        function handleAnswer(selectedOpt, clickedBtn) {
+            if (activeSession.answeredCurrent) return;
+            activeSession.answeredCurrent = true;
+
+            const q = activeSession.questions[activeSession.currentIndex];
+            const isCorrect = String(selectedOpt) === String(q.answer);
+            const fb = document.getElementById('feedbackBanner');
+            const allBtns = document.getElementById('optionsContainer').querySelectorAll('button');
+            const hasLongOption = q.options.some(opt => String(opt).length > 8);
+            const textSizeClass = hasLongOption ? 'text-base sm:text-xl' : 'text-xl sm:text-2xl';
+
+            allBtns.forEach(b => {
+                b.disabled = true;
+                if (String(b.textContent) === String(q.answer)) {
+                    b.className = `min-h-[54px] sm:min-h-[72px] py-3 sm:py-4 px-3 sm:px-5 rounded-2xl border-4 border-emerald-600 bg-emerald-500 text-white font-extrabold ${textSizeClass} shadow-lg scale-[1.02] transition leading-snug`;
+                } else if (b === clickedBtn && !isCorrect) {
+                    b.className = `min-h-[54px] sm:min-h-[72px] py-3 sm:py-4 px-3 sm:px-5 rounded-2xl border-4 border-rose-600 bg-rose-500 text-white font-extrabold ${textSizeClass} animate-shake leading-snug`;
+                } else {
+                    b.classList.add('opacity-50');
+                }
+            });
+
+            if (isCorrect) {
+                sfxCorrect();
+                activeSession.score++;
+                activeSession.results.push(true);
+                fb.className = 'mt-5 p-3.5 rounded-2xl text-center font-extrabold text-lg bg-emerald-100 text-emerald-800 border-2 border-emerald-400 animate-pop';
+                fb.textContent = '🎉 เก่งมาก! ถูกต้องจ้า!';
+            } else {
+                sfxWrong();
+                activeSession.results.push(false);
+                fb.className = 'mt-5 p-3.5 rounded-2xl text-center font-extrabold text-lg bg-rose-100 text-rose-800 border-2 border-rose-400 animate-pop';
+                fb.textContent = `💡 ยังไม่ถูกนะ คำตอบที่ถูกคือ "${q.answer}"`;
+            }
+
+            fb.classList.remove('hidden');
+            document.getElementById('currentScoreText').textContent = activeSession.score;
+
+            // ไปข้อถัดไปอัตโนมัติใน 1.3 วินาที
+            setTimeout(() => {
+                activeSession.currentIndex++;
+                if (activeSession.currentIndex < 5) {
+                    renderQuestion();
+                } else {
+                    finishMission();
+                }
+            }, 1350);
+        }
+
+        function finishMission() {
+            const { chId, mId, score } = activeSession;
+            document.getElementById('quizBody').classList.add('hidden');
+            document.getElementById('resultBody').classList.remove('hidden');
+
+            // คำนวณดาวที่ได้ (3/5 = 1 ดาว, 4/5 = 2 ดาว, 5/5 = 3 ดาว)
+            let earnedStars = 0;
+            if (score === 5) earnedStars = 3;
+            else if (score === 4) earnedStars = 2;
+            else if (score === 3) earnedStars = 1;
+
+            const passed = earnedStars >= 1;
+            const mData = getMissionData(chId, mId);
+
+            if (passed) {
+                sfxWin();
+                mData.passed = true;
+                if (earnedStars > mData.stars) {
+                    mData.stars = earnedStars;
+                }
+
+                // ปลดล็อกภารกิจถัดไป!
+                if (mId < 5) {
+                    getMissionData(chId, mId + 1).unlocked = true;
+                } else if (mId === 5 && chId < 10) {
+                    // ผ่านบอสประจำบท -> ปลดล็อกบทถัดไป!
+                    getMissionData(chId + 1, 1).unlocked = true;
+                }
+
+                saveState();
+
+                // ยิงพลุฉลอง
+                if (typeof confetti === 'function') {
+                    confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
+                }
+
+                document.getElementById('resultEmoji').textContent = earnedStars === 3 ? '🏆' : '🎉';
+                document.getElementById('resultHeading').textContent = earnedStars === 3 ? 'สุดยอดอัจฉริยะ! 3 ดาวเต็ม!' : 'เย้! ผ่านภารกิจแล้ว!';
+                document.getElementById('resultSubtext').textContent = mId === 5 && chId < 10
+                    ? `ปลดล็อก "บทที่ ${chId + 1}" เรียบร้อยแล้ว!`
+                    : 'ด่านถัดไปเปิดให้หนูเข้าไปผจญภัยแล้วจ้า!';
+                document.getElementById('nextMissionBtn').classList.remove('hidden');
+            } else {
+                sfxWrong();
+                document.getElementById('resultEmoji').textContent = '💪';
+                document.getElementById('resultHeading').textContent = 'อีกนิดเดียว! พยายามอีกหน่อยนะ';
+                document.getElementById('resultSubtext').textContent = 'ต้องตอบถูกอย่างน้อย 3 ข้อ เพื่อรับดาวและผ่านด่านจ้า';
+                document.getElementById('nextMissionBtn').classList.add('hidden');
+            }
+
+            // แสดงดาว 3 ดวงในหน้าสรุป
+            const starsBox = document.getElementById('resultStarsContainer');
+            starsBox.innerHTML = '';
+            for (let i = 1; i <= 3; i++) {
+                starsBox.innerHTML += `<span class="${i <= earnedStars ? 'scale-110' : 'opacity-25 grayscale'} transition">⭐</span>`;
+            }
+
+            document.getElementById('finalScoreBadge').textContent = `${score} / 5`;
+
+            // อัปเดต UI ด้านหลัง
+            updateHeaderStats();
+            if (currentChapterId) {
+                const ch = CHAPTERS_DATA.find(c => c.id === currentChapterId);
+                renderMissionsList(ch);
+            } else {
+                renderChapters();
+            }
+        }
+
+        function retryCurrentMission() {
+            startMission(activeSession.chId, activeSession.mId);
+        }
+
+        function playNextMission() {
+            const { chId, mId } = activeSession;
+            if (mId < 5) {
+                startMission(chId, mId + 1);
+            } else if (chId < 10) {
+                closeGameModal();
+                openChapter(chId + 1);
+            } else {
+                closeGameModal();
+                goHome();
+            }
+        }
+
+        function closeGameModal() {
+            sfxClick();
+            document.getElementById('gameModal').classList.add('hidden');
+        }
+
+        // ==========================================
+        // 8. เริ่มต้นแอปพลิเคชัน
+        // ==========================================
+        window.onload = function() {
+            loadState();
+            updateHeaderStats();
+            renderChapters();
+        };
+    </script>
+</body>
+</html>
